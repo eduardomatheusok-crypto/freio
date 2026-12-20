@@ -76,9 +76,14 @@ class MainActivity : Activity() {
     // ---------------- status ----------------
 
     private fun serviceEnabled(): Boolean {
+        if (FreioService.running) return true
+        val am = getSystemService(ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        val inList = am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo?.serviceInfo?.packageName == packageName }
+        if (inList) return true
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?: return false
-        return enabled.contains("$packageName/")
+        return enabled.contains(packageName)
     }
 
     private fun renderStatus() {
@@ -121,7 +126,19 @@ class MainActivity : Activity() {
                 if (prefs.armored) card.addView(Ui.tv(this, "Modo blindado ligado", 14f), lp(top = 4))
             }
         }
+        card.addView(
+            Ui.tv(
+                this,
+                "Diagnóstico: ativado=${if (serviceEnabled()) "sim" else "não"} · rodando agora=${if (FreioService.running) "sim" else "não"}",
+                12f
+            ),
+            lp(top = 10)
+        )
         content.addView(card, lp(top = 18))
+        // se ainda não está ativo, confere de novo a cada 2s
+        if (!serviceEnabled() || !FreioService.running) {
+            handler.postDelayed({ render() }, 2000)
+        }
     }
 
     // ---------------- estatísticas ----------------

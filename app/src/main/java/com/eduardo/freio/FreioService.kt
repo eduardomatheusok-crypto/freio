@@ -72,6 +72,7 @@ class FreioService : AccessibilityService() {
         receiverRegistered = true
 
         handler.post(ticker)
+        running = true
         Log.i(TAG, "Freio ligado")
     }
 
@@ -286,6 +287,7 @@ class FreioService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        running = false
         handler.removeCallbacksAndMessages(null)
         if (::overlay.isInitialized) overlay.dismiss()
         if (grayscaleOn) Grayscale.set(this, false)
@@ -299,6 +301,8 @@ class FreioService : AccessibilityService() {
     }
 
     companion object {
+        @Volatile
+        var running = false
         private const val TAG = "Freio"
         private const val TICK_MS = 10_000L
         private const val GRACE_MS = 60_000L // sair e voltar em até 1 min continua a mesma sessão
