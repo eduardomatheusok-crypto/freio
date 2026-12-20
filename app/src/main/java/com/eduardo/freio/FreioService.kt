@@ -113,6 +113,7 @@ class FreioService : AccessibilityService() {
         // saiu do app da sessão: marca o horário (volta rápida não reinicia a sessão)
         if (sessionPkg != null && pkg != sessionPkg && sessionLeftAt == 0L) {
             sessionLeftAt = now
+            setGrayscale(false) // fora do app, a tela volta a ter cor
         }
 
         handleTarget(pkg, now)
@@ -145,6 +146,7 @@ class FreioService : AccessibilityService() {
                 endSession(sessionLeftAt)
             } else {
                 sessionLeftAt = 0L
+                tick() // reaplica o preto e branco na hora, se for o caso
                 return
             }
         }
