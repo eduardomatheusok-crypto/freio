@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Freio</string>
+    <string name="service_description">O Freio usa a acessibilidade para saber quando você abre redes sociais e mostrar uma pausa antes, limitar sessões longas e bloquear Reels/Shorts. Nada sai do seu celular.</string>
+</resources>
