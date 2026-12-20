@@ -184,6 +184,7 @@ class FreioService : AccessibilityService() {
         sessionStart = now
         sessionLeftAt = 0L
         warned = false
+        if (prefs.grayscale && prefs.grayscaleFromStart) setGrayscale(true)
     }
 
     private fun endSession(endTs: Long) {
@@ -206,7 +207,7 @@ class FreioService : AccessibilityService() {
         val elapsed = now - sessionStart
         val limit = prefs.sessionLimitMin * 60_000L
 
-        if (prefs.grayscale && elapsed >= limit / 2) setGrayscale(true)
+        if (prefs.grayscale && (prefs.grayscaleFromStart || elapsed >= limit / 2)) setGrayscale(true)
 
         if (!warned && limit > 120_000 && elapsed >= limit - 60_000) {
             warned = true

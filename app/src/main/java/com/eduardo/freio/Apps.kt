@@ -11,7 +11,13 @@ object Apps {
         "com.twitter.android" to "X / Twitter",
         "com.facebook.katana" to "Facebook",
         "com.reddit.frontpage" to "Reddit",
+        "com.whatsapp" to "WhatsApp",
+        "com.whatsapp.w4b" to "WhatsApp Business",
+        "com.linkedin.android" to "LinkedIn",
     )
+
+    /** Apps adicionados depois da primeira versão: entram ligados uma vez, por migração. */
+    val ADDED_V2 = setOf("com.whatsapp", "com.whatsapp.w4b", "com.linkedin.android")
 
     /** Ligados por padrão. YouTube fica de fora (estudo), mas o Shorts é bloqueado à parte. */
     val DEFAULT_TARGETS = setOf(
@@ -19,6 +25,9 @@ object Apps {
         "com.zhiliaoapp.musically",
         "com.ss.android.ugc.trill",
         "com.kwai.video",
+        "com.whatsapp",
+        "com.whatsapp.w4b",
+        "com.linkedin.android",
     )
 
     /**

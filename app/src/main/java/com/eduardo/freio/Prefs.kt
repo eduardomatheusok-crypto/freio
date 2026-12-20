@@ -5,6 +5,18 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("freio", Context.MODE_PRIVATE)
 
+    init {
+        // v2: liga WhatsApp e LinkedIn uma vez, mesmo pra quem já mexeu na lista
+        if (!sp.getBoolean("migrated_v2", false)) {
+            val current = sp.getStringSet("targets", null)?.toMutableSet()
+            if (current != null) {
+                current += Apps.ADDED_V2
+                sp.edit().putStringSet("targets", current).apply()
+            }
+            sp.edit().putBoolean("migrated_v2", true).apply()
+        }
+    }
+
     var targets: Set<String>
         get() = sp.getStringSet("targets", null)?.toSet() ?: Apps.DEFAULT_TARGETS
         set(v) = sp.edit().putStringSet("targets", HashSet(v)).apply()
@@ -31,6 +43,11 @@ class Prefs(context: Context) {
     var grayscale: Boolean
         get() = sp.getBoolean("grayscale", true)
         set(v) = sp.edit().putBoolean("grayscale", v).apply()
+
+    /** true = preto e branco desde o início da sessão; false = só a partir da metade. */
+    var grayscaleFromStart: Boolean
+        get() = sp.getBoolean("grayscale_from_start", false)
+        set(v) = sp.edit().putBoolean("grayscale_from_start", v).apply()
 
     /** Bloqueia telas de configurações do próprio Freio e desinstalação. */
     var armored: Boolean

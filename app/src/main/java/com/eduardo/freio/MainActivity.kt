@@ -321,7 +321,8 @@ class MainActivity : Activity() {
         val cooldown = numberField(box, "Bloqueio depois do limite (min)", prefs.cooldownMin, editable)
 
         val shorts = switchRow(box, "Bloquear Reels e Shorts", prefs.blockShortForm, editable)
-        val gray = switchRow(box, "Tela preto e branco na metade da sessão", prefs.grayscale, editable)
+        val gray = switchRow(box, "Tela preto e branco durante a sessão", prefs.grayscale, editable)
+        val grayStart = switchRow(box, "   ↳ desde o início (senão, só da metade em diante)", prefs.grayscaleFromStart, editable)
 
         if (editable) {
             val save = Ui.btn(this, "Salvar regras")
@@ -331,6 +332,7 @@ class MainActivity : Activity() {
                 prefs.cooldownMin = cooldown.text.toString().toIntOrNull()?.coerceIn(1, 24 * 60) ?: prefs.cooldownMin
                 prefs.blockShortForm = shorts.isChecked
                 prefs.grayscale = gray.isChecked
+                prefs.grayscaleFromStart = grayStart.isChecked
                 Toast.makeText(this, "Salvo", Toast.LENGTH_SHORT).show()
                 render()
             }
@@ -350,6 +352,12 @@ class MainActivity : Activity() {
         box.addView(Ui.tv(this, "Escala de cinza automática", 15f, bold = true))
         if (grayOk) {
             box.addView(Ui.tv(this, "Liberada ✅", 14f, color = Ui.MUTED))
+            val test = Ui.btn(this, "Testar preto e branco (5 s)", "#2A2E3A")
+            test.setOnClickListener {
+                Grayscale.set(this, true)
+                handler.postDelayed({ Grayscale.set(this, false) }, 5000)
+            }
+            box.addView(test, lpH(44, top = 8))
         } else {
             box.addView(
                 Ui.tv(
