@@ -155,16 +155,13 @@ class FreioService : AccessibilityService() {
 
         db.log(Events.ATTEMPT, pkg)
         val today = Ui.startOfDay()
-        val tomorrow = today + DAY_MS
-        val attempts = db.count(Events.ATTEMPT, today, tomorrow)
-        val gaveUp = db.count(Events.GAVE_UP, today, tomorrow)
-        val stats = "Hoje: $attempts tentativas · você desistiu $gaveUp vezes"
+        val gaveUp = db.count(Events.GAVE_UP, today, today + DAY_MS)
 
         overlay.showPause(
             pkg = pkg,
             appName = name,
             seconds = prefs.pauseSeconds,
-            statsLine = stats,
+            gaveUpToday = gaveUp,
             onGiveUp = {
                 db.log(Events.GAVE_UP, pkg)
                 goHome()

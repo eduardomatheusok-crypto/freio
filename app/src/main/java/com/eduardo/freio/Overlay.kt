@@ -6,6 +6,10 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +24,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 
 /**
  * Telas desenhadas por cima de tudo (TYPE_ACCESSIBILITY_OVERLAY: não precisa
@@ -43,12 +48,12 @@ class Overlay(private val ctx: Context) {
 
     private fun dp(v: Int) = Ui.dp(ctx, v)
 
-    /** Tela de pausa: respiração + "por quê?" + decidir. */
+    /** Tela de pausa: respiração + "por que agora?" + decidir. */
     fun showPause(
         pkg: String,
         appName: String,
         seconds: Int,
-        statsLine: String,
+        gaveUpToday: Int,
         onGiveUp: () -> Unit,
         onOpen: (reason: String) -> Unit,
     ) {
@@ -63,34 +68,43 @@ class Overlay(private val ctx: Context) {
             dismiss()
             onGiveUp()
         }
-        container.setBackgroundColor(Color.parseColor("#F70B0D12"))
+        container.setBackgroundColor(Color.parseColor("#FA0B0D12"))
         val col = column(container)
 
-        col.addView(Ui.tv(ctx, "Respira.", 34f, bold = true, center = true))
+        col.addView(Ui.tv(ctx, "Você ia abrir o $appName", 14f, color = Ui.MUTED, center = true))
 
-        val circle = View(ctx).apply {
+        // círculo de respiração: anel externo fixo + círculo interno que pulsa
+        val outer = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#405B8CFF"))
-                setStroke(dp(2), Color.parseColor(Ui.ACCENT))
+                setColor(Color.parseColor("#15171C"))
             }
         }
-        col.addView(circle, LinearLayout.LayoutParams(dp(140), dp(140)).apply {
-            topMargin = dp(20)
-            bottomMargin = dp(10)
-        })
-        val breath = Ui.tv(ctx, "inspira…", 16f, color = Ui.MUTED, center = true)
-        col.addView(breath)
+        val inner = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#20232B"))
+                setStroke(dp(2), Color.parseColor("#D5D8E0"))
+            }
+        }
+        val breath = Ui.tv(ctx, "inspira…", 24f, bold = true, center = true)
+        val count = Ui.tv(ctx, "", 13f, color = Ui.MUTED, center = true)
+        inner.addView(breath)
+        inner.addView(count)
+        outer.addView(inner, FrameLayout.LayoutParams(dp(180), dp(180), Gravity.CENTER))
+        col.addView(outer, LinearLayout.LayoutParams(dp(240), dp(240)).apply { topMargin = dp(32) })
 
-        animator = ValueAnimator.ofFloat(0.55f, 1f).apply {
+        animator = ValueAnimator.ofFloat(0.8f, 1f).apply {
             duration = 4000
             repeatMode = ValueAnimator.REVERSE
             repeatCount = ValueAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener {
-                val s = it.animatedValue as Float
-                circle.scaleX = s
-                circle.scaleY = s
+                val sc = it.animatedValue as Float
+                inner.scaleX = sc
+                inner.scaleY = sc
             }
             addListener(object : AnimatorListenerAdapter() {
                 var inhale = true
@@ -102,53 +116,89 @@ class Overlay(private val ctx: Context) {
             start()
         }
 
-        col.addView(
-            Ui.tv(ctx, "Você ia abrir o $appName.\nPor quê?", 20f, bold = true, center = true),
-            wrap(top = 26)
-        )
+        col.addView(Ui.tv(ctx, "Por que agora?", 24f, bold = true, center = true), wrap(top = 32))
 
-        val openBtn = Ui.btn(ctx, "", "#22252E", "#6B7080")
+        val openBtn = Ui.btn(ctx, "", "#00000000", "#8A90A0")
         fun refreshOpen() {
             val ready = remaining <= 0 && selectedReason != null
             openBtn.isEnabled = ready
+            count.text = if (remaining > 0) "${remaining} s" else ""
             openBtn.text = when {
-                remaining > 0 -> "Abrir mesmo assim (${remaining}s)"
-                selectedReason == null -> "Escolha um motivo acima"
+                remaining > 0 -> "Abrir mesmo assim · ${remaining} s"
+                selectedReason == null -> "Escolha um motivo pra abrir"
                 else -> "Abrir mesmo assim"
             }
-            openBtn.setTextColor(Color.parseColor(if (ready) "#FFFFFF" else "#6B7080"))
+            openBtn.setTextColor(Color.parseColor(if (ready) "#F2F3F7" else "#8A90A0"))
         }
 
-        val reasons = listOf("Tédio", "Ansiedade", "Hábito / automático", "Algo específico")
-        val reasonButtons = mutableListOf<Button>()
-        reasons.chunked(2).forEach { pair ->
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEach { reason ->
-                val b = Ui.btn(ctx, reason, "#1A1D25", "#D5D8E0")
+        val chips = mutableListOf<Button>()
+        fun styleChip(b: Button, selected: Boolean) {
+            b.background = GradientDrawable().apply {
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.parseColor(if (selected) "#20232B" else "#00000000"))
+                setStroke(dp(1), Color.parseColor(if (selected) "#D5D8E0" else "#2A2E3A"))
+            }
+            b.setTextColor(Color.parseColor(if (selected) "#F2F3F7" else "#C9CEDA"))
+        }
+        listOf(listOf("Tédio", "Ansiedade", "Hábito"), listOf("Algo específico")).forEach { rowItems ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            rowItems.forEach { reason ->
+                val b = Button(ctx).apply {
+                    text = reason
+                    isAllCaps = false
+                    textSize = 14f
+                    stateListAnimator = null
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(dp(16), 0, dp(16), 0)
+                }
+                styleChip(b, false)
                 b.setOnClickListener {
                     selectedReason = reason
-                    reasonButtons.forEach { other ->
-                        other.background = Ui.rounded(ctx, if (other === b) "#2E4A8F" else "#1A1D25")
-                    }
+                    chips.forEach { other -> styleChip(other, other === b) }
                     refreshOpen()
                 }
-                reasonButtons += b
-                row.addView(b, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                chips += b
+                row.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply {
                     setMargins(dp(4), dp(4), dp(4), dp(4))
                 })
             }
-            col.addView(row, wrap(top = 6))
+            col.addView(row, wrap(top = 4))
         }
 
-        col.addView(Ui.tv(ctx, statsLine, 14f, color = Ui.MUTED, center = true), wrap(top = 18))
+        val reinforce = TextView(ctx).apply {
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#B7BCC8"))
+            text = if (gaveUpToday > 0) {
+                val n = if (gaveUpToday == 1) "1 vez" else "$gaveUpToday vezes"
+                val full = "Você já deixou pra lá $n hoje."
+                SpannableString(full).apply {
+                    val i = full.indexOf(n)
+                    setSpan(ForegroundColorSpan(Color.parseColor("#5FD39A")), i, i + n.length, 0)
+                    setSpan(StyleSpan(Typeface.BOLD), i, i + n.length, 0)
+                }
+            } else {
+                "Toda vitória começa com uma pausa."
+            }
+        }
+        col.addView(reinforce, wrap(top = 20))
 
-        val giveUp = Ui.btn(ctx, "Deixa pra lá ✋", Ui.GOOD)
+        // empurra os botões pra baixo
+        col.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))
+
+        val giveUp = Ui.btn(ctx, "Deixa pra lá", "#1F8F5F")
         giveUp.textSize = 17f
+        giveUp.typeface = Typeface.DEFAULT_BOLD
+        giveUp.background = Ui.rounded(ctx, "#1F8F5F", 18)
         giveUp.setOnClickListener {
             dismiss()
             onGiveUp()
         }
-        col.addView(giveUp, full(height = 58, top = 22))
+        col.addView(giveUp, full(height = 58, top = 24))
 
         openBtn.setOnClickListener {
             val r = selectedReason ?: return@setOnClickListener
@@ -156,7 +206,7 @@ class Overlay(private val ctx: Context) {
             dismiss()
             onOpen(r)
         }
-        col.addView(openBtn, full(height = 50, top = 10))
+        col.addView(openBtn, full(height = 48, top = 6))
 
         refreshOpen()
         val tick = object : Runnable {
@@ -177,20 +227,26 @@ class Overlay(private val ctx: Context) {
         mode = Mode.BLOCKED
 
         val container = KeyCatcher(ctx) { dismiss() }
-        container.setBackgroundColor(Color.parseColor("#F70B0D12"))
+        container.setBackgroundColor(Color.parseColor("#FA0B0D12"))
         val col = column(container)
 
-        col.addView(Ui.tv(ctx, "⛔", 56f, center = true))
-        col.addView(Ui.tv(ctx, title, 28f, bold = true, center = true), wrap(top = 12))
+        col.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))
+        col.addView(Ui.tv(ctx, title, 30f, bold = true, center = true))
+        col.addView(
+            Ui.tv(ctx, "$appName libera de novo às ${Ui.hhmm(until)}.", 17f, color = "#F2F3F7", center = true),
+            wrap(top = 14)
+        )
         col.addView(
             Ui.tv(
                 ctx,
-                "$appName libera de novo às ${Ui.hhmm(until)}.\n\nVocê já decidiu isso antes, com a cabeça fria. Bora fazer outra coisa.",
-                16f, color = Ui.MUTED, center = true
+                "Você decidiu esse limite antes, com a cabeça fria. Bora fazer outra coisa.",
+                15f, color = Ui.MUTED, center = true
             ),
-            wrap(top = 16)
+            wrap(top = 10)
         )
-        val ok = Ui.btn(ctx, "Ok", Ui.ACCENT)
+        col.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))
+        val ok = Ui.btn(ctx, "Ok", "#F2F3F7", "#0B0D12")
+        ok.background = Ui.rounded(ctx, "#F2F3F7", 18)
         ok.setOnClickListener { dismiss() }
         col.addView(ok, full(height = 54, top = 28))
 
@@ -220,11 +276,11 @@ class Overlay(private val ctx: Context) {
         val scroll = ScrollView(ctx).apply { isFillViewport = true }
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(48), dp(28), dp(32))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(64), dp(24), dp(36))
         }
         scroll.addView(col, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         container.addView(scroll, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT

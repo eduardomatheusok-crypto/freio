@@ -63,4 +63,16 @@ class Db(context: Context) : SQLiteOpenHelper(context, "freio.db", null, 1) {
                 "AND extra IS NOT NULL GROUP BY extra ORDER BY n DESC LIMIT 1",
             arrayOf(Events.OPENED, from.toString(), to.toString())
         ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
+    /** Quantas vezes cada motivo foi escolhido no período (maior primeiro). */
+    fun reasonCounts(from: Long, to: Long): List<Pair<String, Int>> =
+        readableDatabase.rawQuery(
+            "SELECT extra, COUNT(*) AS n FROM events WHERE type = ? AND ts >= ? AND ts < ? " +
+                "AND extra IS NOT NULL GROUP BY extra ORDER BY n DESC",
+            arrayOf(Events.OPENED, from.toString(), to.toString())
+        ).use { c ->
+            val out = mutableListOf<Pair<String, Int>>()
+            while (c.moveToNext()) out += c.getString(0) to c.getInt(1)
+            out
+        }
 }
